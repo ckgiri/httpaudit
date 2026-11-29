@@ -1,0 +1,51 @@
+name: Self-test
+
+# Runs this repository's own action against real sites, so every change proves the action still works.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # the action comments on pull requests
+
+jobs:
+  passing-site:
+    name: Passing site (github.com, grade B or better)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: audit
+        uses: ./
+        with:
+          url: https://github.com
+          fail-under: B
+          sarif: ""
+      - name: Check outputs
+        run: |
+          test "${{ steps.audit.outputs.exit-code }}" = "0"
+          test -s "${{ steps.audit.outputs.report }}"
+          grep -q "Grade" "${{ steps.audit.outputs.report }}"
+
+  failing-site:
+    name: Failing site (example.com is expected to fail)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: audit
+        uses: ./
+        continue-on-error: true
+        with:
+          url: https://example.com
+          fail-under: B
+          fix: nextjs
+          comment: "false"
+          sarif: httpaudit.sarif
+      - name: Check that the action failed and wrote SARIF
+        run: |
+          test "${{ steps.audit.outcome }}" = "failure"
+          test "${{ steps.audit.outputs.exit-code }}" = "1"
+          grep -q '"version": "2.1.0"' httpaudit.sarif
+          grep -q '"ruleId": "csp"' httpaudit.sarif
