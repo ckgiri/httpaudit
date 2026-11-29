@@ -1,5 +1,9 @@
 # httpaudit
 
+[![npm](https://img.shields.io/npm/v/httpaudit)](https://www.npmjs.com/package/httpaudit)
+[![Self-test](https://github.com/ckgiri/httpaudit/actions/workflows/self-test.yml/badge.svg)](https://github.com/ckgiri/httpaudit/actions/workflows/self-test.yml)
+![license](https://img.shields.io/npm/l/httpaudit)
+
 **Check your website's security in one command, and get the exact config to fix it.**
 
 httpaudit does what securityheaders.com, Mozilla's HTTP Observatory, CSP checkers, redirect checkers and SSL checkers do, all at once. It grades your site from A+ to F, then prints paste-ready config for **Next.js, Vercel, Netlify, Nginx, Apache or Express**. Add it to CI and builds fail when security slips.
