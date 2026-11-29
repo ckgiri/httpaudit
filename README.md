@@ -63,24 +63,83 @@ No install, no account. Add `--fix <stack>` to get config you can paste.
 | Check my site | `npx httpaudit yoursite.com` |
 | Get config for my stack | `npx httpaudit yoursite.com --fix nextjs` (or `vercel`, `netlify`, `nginx`, `apache`, `express`) |
 | Fail CI below a grade | `npx httpaudit yoursite.com --fail-under B` |
+| Check every page in my sitemap | `npx httpaudit yoursite.com --sitemap` |
+| Fail CI only when security gets worse | `npx httpaudit yoursite.com --baseline baseline.json --fail-on-regression` |
+| See findings in GitHub's Security tab | `npx httpaudit yoursite.com --sarif httpaudit.sarif` |
 | Check several sites | `npx httpaudit site1.com site2.com api.site3.com` |
 | Post results in a PR | `npx httpaudit yoursite.com --format markdown` |
 | Use the results in a script | `npx httpaudit yoursite.com --format json` |
 
-### GitHub Actions
+## Check every page
 
-Check your production site after every deploy:
+```bash
+npx httpaudit yoursite.com --sitemap --max-pages 100
+```
+
+httpaudit reads your sitemap (from robots.txt or `/sitemap.xml`, following sitemap indexes) and checks each page's headers, cookies and content, so you find pages that miss what the homepage has. The report ends with a table of every page and the problems they share, e.g. "Content-Security-Policy fails on 12 of 40 pages".
+
+## Catch regressions
+
+Save today's report as a baseline, then compare future runs with it:
+
+```bash
+npx httpaudit yoursite.com --format json --output baseline.json        # once
+npx httpaudit yoursite.com --baseline baseline.json --fail-on-regression # in CI
+```
+
+Any check that gets worse (a removed header, a weaker CSP, a lower score) is listed under **Changes since baseline**, and `--fail-on-regression` fails the build. Improvements are listed too. A one-off scan can't catch "someone removed HSTS last Tuesday"; this does.
+
+## GitHub Action
 
 ```yaml
-- name: Security headers
-  run: npx httpaudit https://yoursite.com --fail-under B --format markdown >> "$GITHUB_STEP_SUMMARY"
+name: Security headers
+on:
+  pull_request:
+  schedule:
+    - cron: "0 8 * * 1" # every Monday
+
+permissions:
+  contents: read
+  pull-requests: write   # for the PR comment
+  security-events: write # for the Security tab
+
+jobs:
+  httpaudit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ckgiri/httpaudit@v1
+        with:
+          url: https://yoursite.com
+          fail-under: B
+          fix: nextjs
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: httpaudit.sarif
 ```
+
+The action writes the report to the job summary, posts or updates one comment on the pull request, and writes `httpaudit.sarif` so findings appear in the repository's **Security** tab.
+
+| Input | Default | |
+|---|---|---|
+| `url` | (required) | Site or page; separate several with spaces |
+| `fail-under` | | Fail below a grade (`B`) or score (`70`) |
+| `fix` | | Add paste-ready config for a stack |
+| `sitemap` | `false` | Also check every page in the sitemap |
+| `max-pages` | `50` | Page limit for `sitemap` |
+| `baseline` | | Path to an earlier JSON report |
+| `fail-on-regression` | `false` | Fail when anything got worse than the baseline |
+| `sarif` | `httpaudit.sarif` | SARIF file to write; empty to skip |
+| `comment` | `true` | Comment on pull requests |
+| `version` | `1` | httpaudit version to run |
+
+To check a preview deployment, pass its URL (for example from your host's deployment output) to `url`.
 
 ## How grading works
 
 Every site starts at 100. Problems take points away, and good practices add a few back (a strict Referrer-Policy, CSP `frame-ancestors`, Cross-Origin-Opener-Policy, well-configured cookies, integrity hashes on all third-party scripts). Grades use the same bands as Mozilla's HTTP Observatory: A+ from 100, A from 90, B from 70, and so on down to F.
 
-Weights follow the Observatory's methodology, so results are close to what it reports. In our tests, 6 of 8 well-known sites got the identical grade. They're not guaranteed to be the same: the Observatory also checks the HSTS preload list, which httpaudit doesn't do yet.
+Weights follow the Observatory's methodology, including its bonus for domains on the browsers' HSTS preload list, so results are close to what it reports. In our tests, 6 of 8 well-known sites got the identical grade. They're not guaranteed to be the same.
 
 ## Options
 
@@ -88,11 +147,16 @@ Weights follow the Observatory's methodology, so results are close to what it re
 |---|---|
 | `--fix <stack>` | Prints paste-ready config: `nextjs`, `vercel`, `netlify`, `nginx`, `apache`, `express` |
 | `--fail-under <grade or score>` | Exits with code 1 below a grade (`B`) or score (`70`) |
-| `--format <type>` | `terminal`, `markdown` or `json` |
+| `--sitemap` | Also checks every page in the site's sitemap |
+| `--max-pages <n>` | Page limit for `--sitemap` (default 50) |
+| `--baseline <file>` | Compares with an earlier `--format json` report |
+| `--fail-on-regression` | Exits with code 1 if anything got worse than the baseline |
+| `--format <type>` | `terminal`, `markdown`, `json` or `sarif` |
 | `--output <file>` | Saves the report to a file |
+| `--sarif <file>` | Also writes SARIF for GitHub code scanning |
 | `--timeout <ms>` | Per-request timeout (default 15000) |
 
-Exit codes: `0` ok · `1` below `--fail-under` · `2` error (site unreachable, bad option).
+Exit codes: `0` ok · `1` below `--fail-under`, or a regression with `--fail-on-regression` · `2` error (site unreachable, bad option).
 
 ## FAQ
 

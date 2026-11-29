@@ -7,7 +7,7 @@
   <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14" xml:space="preserve">
     <text x="20" y="52"><tspan fill="#7ee787">$</tspan><tspan fill="#e6edf3"> npx httpaudit github.com</tspan></text>
     <text x="20" y="72"></text>
-    <text x="20" y="92"><tspan fill="#e6edf3" font-weight="700">httpaudit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> https://github.com/ </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> Grade </tspan><tspan fill="#7ee787" font-weight="700">A+</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">· score 105</tspan></text>
+    <text x="20" y="92"><tspan fill="#e6edf3" font-weight="700">httpaudit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> https://github.com/ </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> Grade </tspan><tspan fill="#7ee787" font-weight="700">A+</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">· score 110</tspan></text>
     <text x="20" y="112"><tspan fill="#8b949e">11 passed · 0 failed · 2 warnings</tspan></text>
     <text x="20" y="132"><tspan fill="#8b949e">From http: http://github.com/ 301 → https://github.com/ 200</tspan></text>
     <text x="20" y="152"></text>
@@ -16,7 +16,7 @@
     <text x="20" y="212"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> HTTP → HTTPS redirect</tspan></text>
     <text x="20" y="232"></text>
     <text x="20" y="252"><tspan fill="#e6edf3" font-weight="700">Security headers</tspan></text>
-    <text x="20" y="272"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> Strict-Transport-Security</tspan></text>
+    <text x="20" y="272"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> Strict-Transport-Security</tspan><tspan fill="#8b949e"> +5</tspan></text>
     <text x="20" y="292"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> Content-Security-Policy</tspan></text>
     <text x="20" y="312"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> Clickjacking protection</tspan><tspan fill="#8b949e"> +5</tspan></text>
     <text x="20" y="332"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> X-Content-Type-Options</tspan></text>

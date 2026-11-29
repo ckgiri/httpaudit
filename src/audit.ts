@@ -1,4 +1,4 @@
-import { analyze, recommend, score } from "./checks.js";
+import { analyze, recommend, score, siteOf } from "./checks.js";
 import type { AuditResult, Hop, TlsInfo } from "./types.js";
 
 export interface AuditOptions {
@@ -8,6 +8,22 @@ export interface AuditOptions {
   /** Per-request timeout. Default 15000 ms. */
   timeoutMs?: number;
   now?: number;
+  /**
+   * Only check what can differ per page (headers, cookies, CORS, content).
+   * Skips site-wide checks: the http:// redirect, TLS, security.txt and the HSTS preload list.
+   */
+  pageOnly?: boolean;
+}
+
+/** Whether the host (or its registrable domain) is on the HSTS preload list. Undefined when the list can't be reached. */
+async function hstsPreloaded(host: string, f: typeof fetch, timeoutMs: number): Promise<boolean | undefined> {
+  for (const domain of [...new Set([host, siteOf(host)])]) {
+    const res = await f(`https://hstspreload.org/api/v2/status?domain=${encodeURIComponent(domain)}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as { status?: string };
+    if (data.status === "preloaded") return true;
+  }
+  return false;
 }
 
 const UA = "httpaudit (+https://github.com/ckgiri/httpaudit)";
@@ -125,16 +141,19 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
   const finalUrl = main.hops[main.hops.length - 1]!.url;
   const final = new URL(finalUrl);
 
+  const site = !options.pageOnly;
+  const sendsHsts = Boolean(main.final.headers.get("strict-transport-security"));
   const tasks = await Promise.allSettled([
     // The http:// version, to check the HTTPS upgrade.
-    url.startsWith("https:") ? follow(url.replace(/^https:/, "http:"), f, timeoutMs) : Promise.resolve(undefined),
+    site && url.startsWith("https:") ? follow(url.replace(/^https:/, "http:"), f, timeoutMs) : Promise.resolve(undefined),
     // CORS: does the site echo back an arbitrary Origin?
     f(finalUrl, { redirect: "manual", headers: { "user-agent": UA, origin: PROBE_ORIGIN }, signal: AbortSignal.timeout(timeoutMs) }),
-    f(`${final.origin}/.well-known/security.txt`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(timeoutMs) }),
-    final.protocol === "https:" ? (options.tls ?? ((h, p) => inspectTls(h, p, timeoutMs, options.now)))(final.hostname, Number(final.port || 443)) : Promise.resolve(undefined),
+    site ? f(`${final.origin}/.well-known/security.txt`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(timeoutMs) }) : Promise.reject(new Error("skipped")),
+    site && final.protocol === "https:" ? (options.tls ?? ((h, p) => inspectTls(h, p, timeoutMs, options.now)))(final.hostname, Number(final.port || 443)) : Promise.resolve(undefined),
+    site && final.protocol === "https:" && sendsHsts ? hstsPreloaded(final.hostname, f, timeoutMs) : Promise.resolve(undefined),
   ]);
 
-  const [httpTask, corsTask, txtTask, tlsTask] = tasks;
+  const [httpTask, corsTask, txtTask, tlsTask, preloadTask] = tasks;
   let cors: { reflected: boolean; credentials: boolean } | undefined;
   if (corsTask.status === "fulfilled") {
     const r = corsTask.value;
@@ -165,6 +184,7 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
     cors,
     securityTxt,
     tls: tlsTask.status === "fulfilled" ? tlsTask.value : undefined,
+    hstsPreloaded: preloadTask.status === "fulfilled" ? preloadTask.value === true : false,
     now: options.now,
   });
   const { score: value, grade } = score(checks);

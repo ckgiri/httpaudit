@@ -1,9 +1,12 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { audit, type AuditOptions } from "./audit.js";
+import { audit, normalizeUrl, type AuditOptions } from "./audit.js";
+import { compare, parseBaseline, type Comparison } from "./baseline.js";
 import { GRADE_ORDER } from "./checks.js";
 import { STACKS, type Stack } from "./fixes.js";
 import { formatResults, type OutputFormat } from "./format.js";
+import { toSarif } from "./sarif.js";
+import { discoverPages } from "./sitemap.js";
 import type { AuditResult } from "./types.js";
 
 declare const __VERSION__: string;
@@ -18,21 +21,28 @@ Checks HTTPS and redirects, security headers (HSTS, CSP, X-Frame-Options…),
 cookies, CORS, mixed content, TLS certificate and security.txt, then grades A+ to F.
 
 Options
-  --fix <stack>        Paste-ready config: nextjs, vercel, netlify, nginx, apache, express
-  --fail-under <min>   Exit 1 below a grade (B) or score (70), for CI
-  --format <type>      terminal | markdown | json (default: terminal)
-  --output <file>      Write the report to a file
-  --timeout <ms>       Per-request timeout (default: 15000)
-  -h, --help           Show help
-  -v, --version        Show version
+  --fix <stack>          Paste-ready config: nextjs, vercel, netlify, nginx, apache, express
+  --fail-under <min>     Exit 1 below a grade (B) or score (70), for CI
+  --sitemap              Also check every page listed in the site's sitemap
+  --max-pages <n>        Pages to check with --sitemap (default: 50)
+  --baseline <file>      Compare with an earlier --format json report
+  --fail-on-regression   Exit 1 if anything got worse than the baseline
+  --format <type>        terminal | markdown | json | sarif (default: terminal)
+  --output <file>        Write the report to a file
+  --sarif <file>         Also write SARIF (for GitHub code scanning) alongside the report
+  --timeout <ms>         Per-request timeout (default: 15000)
+  -h, --help             Show help
+  -v, --version          Show version
 
 Examples
   npx httpaudit example.com
   npx httpaudit https://example.com --fix nextjs
-  npx httpaudit example.com --fail-under B --format markdown
+  npx httpaudit example.com --sitemap --fail-under B
+  npx httpaudit example.com --format json --output baseline.json
+  npx httpaudit example.com --baseline baseline.json --fail-on-regression
 
 Exit codes
-  0  ok   1  below --fail-under   2  error (site unreachable, bad options)`;
+  0  ok   1  below --fail-under, or a regression with --fail-on-regression   2  error`;
 
 export interface CliIO {
   stdout: (text: string) => void;
@@ -54,6 +64,21 @@ export function belowThreshold(result: AuditResult, threshold: string): boolean 
   return GRADE_ORDER.indexOf(result.grade) < GRADE_ORDER.indexOf(threshold.toUpperCase());
 }
 
+/** Run tasks with at most `limit` in flight, keeping order. */
+async function pool<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await run(items[i]!);
+      }
+    }),
+  );
+  return out;
+}
+
 export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<number> {
   try {
     const { values, positionals } = parseArgs({
@@ -62,8 +87,13 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
       options: {
         fix: { type: "string" },
         "fail-under": { type: "string" },
+        sitemap: { type: "boolean" },
+        "max-pages": { type: "string" },
+        baseline: { type: "string" },
+        "fail-on-regression": { type: "boolean" },
         format: { type: "string" },
         output: { type: "string" },
+        sarif: { type: "string" },
         timeout: { type: "string" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
@@ -79,7 +109,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
     }
 
     const format = (values.format ?? "terminal") as OutputFormat;
-    if (!["terminal", "markdown", "json"].includes(format)) throw new Error("--format must be terminal, markdown or json");
+    if (!["terminal", "markdown", "json", "sarif"].includes(format)) throw new Error("--format must be terminal, markdown, json or sarif");
     const stack = values.fix?.toLowerCase() as Stack | undefined;
     if (stack && !STACKS.includes(stack)) throw new Error(`--fix must be one of: ${STACKS.join(", ")}`);
     const threshold = values["fail-under"];
@@ -88,16 +118,44 @@ export async function runCli(argv: string[], io: CliIO = defaultIO): Promise<num
     }
     const timeoutMs = values.timeout === undefined ? undefined : Number(values.timeout);
     if (timeoutMs !== undefined && !(Number.isFinite(timeoutMs) && timeoutMs > 0)) throw new Error("--timeout must be a positive number of milliseconds");
+    const maxPages = values["max-pages"] === undefined ? 50 : Number(values["max-pages"]);
+    if (!(Number.isInteger(maxPages) && maxPages > 0)) throw new Error("--max-pages must be a positive whole number");
+    if (values["fail-on-regression"] && !values.baseline) throw new Error("--fail-on-regression needs --baseline <file>");
 
+    let baseline: AuditResult[] | undefined;
+    if (values.baseline) {
+      let text: string;
+      try {
+        text = readFileSync(values.baseline, "utf8");
+      } catch {
+        throw new Error(`Baseline not found: ${values.baseline}`);
+      }
+      baseline = parseBaseline(text);
+    }
+
+    const options: AuditOptions = { ...io.audit, timeoutMs: timeoutMs ?? io.audit?.timeoutMs };
     const results: AuditResult[] = [];
-    for (const url of positionals) results.push(await audit(url, { ...io.audit, timeoutMs: timeoutMs ?? io.audit?.timeoutMs }));
+    for (const input of positionals) {
+      const home = await audit(input, options);
+      results.push(home);
+      if (values.sitemap && !home.error) {
+        const { pages } = await discoverPages(home.finalUrl, { fetch: options.fetch, maxPages, timeoutMs: options.timeoutMs });
+        const strip = (u: string) => u.replace(/\/+$/, "");
+        const rest = pages.filter((p) => strip(p) !== strip(home.finalUrl) && strip(p) !== strip(normalizeUrl(input))).slice(0, maxPages - 1);
+        if (!pages.length) io.stderr(`httpaudit: no sitemap found for ${home.finalUrl}; checked the homepage only`);
+        results.push(...(await pool(rest, 4, (p) => audit(p, { ...options, pageOnly: true }))));
+      }
+    }
 
-    const text = formatResults(results, format, { stack, color: format === "terminal" && io.color && !values.output });
+    const comparison: Comparison | undefined = baseline ? compare(results, baseline) : undefined;
+    const text = formatResults(results, format, { stack, color: format === "terminal" && io.color && !values.output, comparison, pages: Boolean(values.sitemap) });
     if (values.output) writeFileSync(values.output, `${text}\n`);
     else io.stdout(text);
+    if (values.sarif) writeFileSync(values.sarif, `${toSarif(results)}\n`);
 
     if (results.some((r) => r.error)) return 2;
     if (threshold !== undefined && results.some((r) => belowThreshold(r, threshold))) return 1;
+    if (values["fail-on-regression"] && comparison?.regressions.length) return 1;
     return 0;
   } catch (error) {
     io.stderr(`httpaudit: ${error instanceof Error ? error.message : String(error)}`);

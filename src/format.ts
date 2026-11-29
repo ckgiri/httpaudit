@@ -1,7 +1,36 @@
+import type { Comparison } from "./baseline.js";
 import { renderFix, stackLabel, type Stack } from "./fixes.js";
+import { toSarif } from "./sarif.js";
 import type { AuditResult, Check, Hop } from "./types.js";
 
-export type OutputFormat = "terminal" | "markdown" | "json";
+export type OutputFormat = "terminal" | "markdown" | "json" | "sarif";
+
+export interface FormatOptions {
+  stack?: Stack;
+  color?: boolean;
+  /** Changes since a baseline report. */
+  comparison?: Comparison;
+  /** The results are pages of one site (--sitemap): show the first in full and the rest as a table. */
+  pages?: boolean;
+}
+
+const pathOf = (url: string) => {
+  try {
+    const u = new URL(url);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
+};
+const failing = (r: AuditResult) => r.checks.filter((c) => c.status === "fail").map((c) => c.title);
+
+/** Problems shared by many pages, e.g. "Content-Security-Policy fails on 12 of 40 pages". */
+function commonProblems(results: AuditResult[]): string[] {
+  const ok = results.filter((r) => !r.error);
+  const counts = new Map<string, number>();
+  for (const r of ok) for (const t of new Set(failing(r))) counts.set(t, (counts.get(t) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} fails on ${n} of ${ok.length} page${ok.length === 1 ? "" : "s"}`);
+}
 
 const ICON: Record<Check["status"], string> = { pass: "✓", warn: "⚠", fail: "✗", info: "•" };
 const SECTION: Array<[Check["category"][], string]> = [
@@ -83,8 +112,64 @@ function markdown(r: AuditResult, stack: Stack | undefined): string {
   return out.join("\n");
 }
 
-export function formatResults(results: AuditResult[], format: OutputFormat = "terminal", options: { stack?: Stack; color?: boolean } = {}): string {
+function changesTerminal(comparison: Comparison, color: boolean, multiPage: boolean): string[] {
+  const paint = (code: number) => (t: string) => (color ? `\x1b[${code}m${t}\x1b[0m` : t);
+  const bold = paint(1);
+  const dim = paint(2);
+  const red = paint(31);
+  const green = paint(32);
+  const out = ["", bold("Changes since baseline")];
+  if (!comparison.changes.length) return [...out, dim("  No changes.")];
+  for (const c of [...comparison.regressions, ...comparison.improvements]) {
+    const where = multiPage ? dim(` ${pathOf(c.url)}`) : "";
+    const icon = c.kind === "regression" ? red("▼") : green("▲");
+    out.push(`  ${icon} ${c.title}${where}  ${dim(`${c.from} → ${c.to}`)}`);
+    if (c.message) out.push(`    ${dim(c.message)}`);
+  }
+  return out;
+}
+
+function changesMarkdown(comparison: Comparison, multiPage: boolean): string[] {
+  const out = ["", "### Changes since baseline", ""];
+  if (!comparison.changes.length) return [...out, "No changes."];
+  out.push(`| | Check |${multiPage ? " Page |" : ""} Before | After |`, `|---|---|${multiPage ? "---|" : ""}---|---|`);
+  for (const c of [...comparison.regressions, ...comparison.improvements]) {
+    out.push(`| ${c.kind === "regression" ? "🔻" : "🔺"} | ${md(c.title)} |${multiPage ? ` \`${md(pathOf(c.url))}\` |` : ""} ${c.from} | ${c.to} |`);
+  }
+  return out;
+}
+
+function pagesTerminal(results: AuditResult[], color: boolean): string[] {
+  const paint = (code: number) => (t: string) => (color ? `\x1b[${code}m${t}\x1b[0m` : t);
+  const bold = paint(1);
+  const dim = paint(2);
+  const rows = results.map((r) => [pathOf(r.finalUrl), r.error ? "error" : r.grade, r.error ? "–" : String(r.score), r.error ? r.error : failing(r).join(", ") || "–"]);
+  const widths = [0, 1, 2].map((i) => Math.max(...[["Page", "Grade", "Score"][i]!, ...rows.map((r) => r[i]!)].map((s) => [...s].length)));
+  const line = (r: string[]) => `  ${r[0]!.padEnd(widths[0]!)}  ${r[1]!.padEnd(widths[1]!)}  ${r[2]!.padStart(widths[2]!)}  ${r[3]}`;
+  const out = ["", bold(`Pages (${results.length})`), dim(line(["Page", "Grade", "Score", "Failing checks"])), ...rows.map(line)];
+  const common = commonProblems(results).slice(0, 5);
+  if (common.length) out.push("", bold("Across the site"), ...common.map((t) => `  • ${t}`));
+  return out;
+}
+
+function pagesMarkdown(results: AuditResult[]): string[] {
+  const out = ["", `### Pages (${results.length})`, "", "| Page | Grade | Score | Failing checks |", "|---|---|---:|---|"];
+  for (const r of results) out.push(`| \`${md(pathOf(r.finalUrl))}\` | ${r.error ? "error" : r.grade} | ${r.error ? "–" : r.score} | ${md(r.error ?? (failing(r).join(", ") || "–"))} |`);
+  const common = commonProblems(results).slice(0, 5);
+  if (common.length) out.push("", ...common.map((t) => `- ${t}`));
+  return out;
+}
+
+export function formatResults(results: AuditResult[], format: OutputFormat = "terminal", options: FormatOptions = {}): string {
   if (format === "json") return JSON.stringify(results.length === 1 ? results[0] : results, null, 2);
-  const parts = results.map((r) => (format === "markdown" ? markdown(r, options.stack) : terminal(r, options.stack, options.color ?? false)));
-  return parts.join(format === "markdown" ? "\n\n---\n\n" : "\n\n");
+  if (format === "sarif") return toSarif(results);
+  const color = options.color ?? false;
+  const shown = options.pages ? results.slice(0, 1) : results;
+  const parts = shown.map((r) => (format === "markdown" ? markdown(r, options.stack) : terminal(r, options.stack, color)));
+  let text = parts.join(format === "markdown" ? "\n\n---\n\n" : "\n\n");
+  const extra: string[] = [];
+  if (options.pages && results.length > 1) extra.push(...(format === "markdown" ? pagesMarkdown(results) : pagesTerminal(results, color)));
+  if (options.comparison) extra.push(...(format === "markdown" ? changesMarkdown(options.comparison, results.length > 1) : changesTerminal(options.comparison, color, results.length > 1)));
+  if (extra.length) text += `\n${extra.join("\n")}`;
+  return text;
 }

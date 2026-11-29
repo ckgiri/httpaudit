@@ -16,6 +16,8 @@ export interface AnalyzeInput {
   cors?: { reflected: boolean; credentials: boolean };
   securityTxt?: { found: boolean; expires?: string };
   tls?: TlsInfo;
+  /** The domain is on the browsers' HSTS preload list (hstspreload.org). */
+  hstsPreloaded?: boolean;
   /** Current time, for tests. */
   now?: number;
 }
@@ -84,7 +86,8 @@ function hstsCheck(i: AnalyzeInput): Check | undefined {
   if (!Number.isFinite(maxAge)) return c("hsts", "headers", "Strict-Transport-Security", "fail", -20, "HSTS header has no valid max-age, so browsers ignore it.", value);
   if (maxAge < SIX_MONTHS) return c("hsts", "headers", "Strict-Transport-Security", "warn", -10, `max-age is ${maxAge}s; use at least 6 months (15552000), ideally 2 years.`, value);
   const preloadReady = maxAge >= ONE_YEAR && sub && preload;
-  return c("hsts", "headers", "Strict-Transport-Security", "pass", 0, preloadReady ? "Strong HSTS, ready for the browser preload list (hstspreload.org)." : `Good HSTS.${sub ? "" : " Add includeSubDomains to protect subdomains too."}`, value);
+  if (i.hstsPreloaded) return c("hsts", "headers", "Strict-Transport-Security", "pass", 5, "Strong HSTS, and the domain is on the browsers' preload list: even the first visit uses HTTPS.", value);
+  return c("hsts", "headers", "Strict-Transport-Security", "pass", 0, preloadReady ? "Strong HSTS, ready for the browser preload list: submit it at hstspreload.org." : `Good HSTS.${sub ? "" : " Add includeSubDomains to protect subdomains too."}`, value);
 }
 
 function headerChecks(i: AnalyzeInput): Check[] {
