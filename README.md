@@ -28,7 +28,7 @@ httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CS
 
 ## Use it three ways
 
-| | |
+| Where | How |
 |---|---|
 | **Browser** | [httpaudit.vercel.app](https://httpaudit.vercel.app): no install, shareable reports, README badges, grade-drop alerts |
 | **Terminal** | `npx httpaudit yoursite.com --fix nextjs` |
@@ -44,7 +44,7 @@ httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CS
 </p>
 <p align="center"><sub>The website. <a href="https://httpaudit.vercel.app/r/github.com">Open this report live</a>.</sub></p>
 
-## What a report looks like
+## What the CLI report looks like
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">
