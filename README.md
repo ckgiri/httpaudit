@@ -6,7 +6,7 @@
 
 **Check your website's security in one command, and get the exact config to fix it.**
 
-httpaudit does what securityheaders.com, Mozilla's HTTP Observatory, CSP checkers, redirect checkers and SSL checkers do, all at once. It grades your site from A+ to F, then prints paste-ready config for **Next.js, Vercel, Netlify, Nginx, Apache or Express**. Add it to CI and builds fail when security slips.
+httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CSP Evaluator, SSL Labs and internet.nl do, all at once. It grades your site from A+ to F, then prints paste-ready config for **Next.js, Vercel, Netlify, Nginx, Apache or Express**. Add it to CI and builds fail when security slips.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ckgiri/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">
@@ -51,14 +51,15 @@ No install, no account. Add `--fix <stack>` to get config you can paste.
 
 | Area | Checks | Replaces |
 |---|---|---|
-| **HTTPS & redirects** | HTTPS, HTTP → HTTPS redirect on the same host, redirect chains and loops | httpstatus.io |
-| **Security headers** | HSTS (incl. preload readiness), X-Frame-Options / frame-ancestors, X-Content-Type-Options, Referrer-Policy, Cross-Origin-Opener-Policy, Permissions-Policy | securityheaders.com |
-| **Content-Security-Policy** | Every directive: `unsafe-inline` (unless nonces or hashes are used), `unsafe-eval`, wildcard sources, missing `object-src` and `base-uri`, report-only policies | CSP evaluators |
-| **Cookies** | Secure, HttpOnly, SameSite, `__Host-` / `__Secure-` prefix rules | |
-| **CORS** | Sends a fake Origin to see whether your site reflects it back (a serious misconfiguration) | |
-| **Page content** | Mixed content, third-party scripts without integrity hashes | |
-| **TLS** | Certificate expiry, trust, protocol version | SSL checkers |
-| **Disclosure** | Server version headers, security.txt | |
+| **HTTPS & redirects** | HTTPS, HTTP → HTTPS redirect on the same host, redirect chains and loops, HSTS preload list | httpstatus.io |
+| **Security headers** | HSTS (incl. preload readiness), X-Frame-Options / frame-ancestors, X-Content-Type-Options, Referrer-Policy, Cross-Origin-Opener-Policy, Cross-Origin-Resource-Policy, Cross-Origin-Embedder-Policy, Permissions-Policy, deprecated headers (X-XSS-Protection, Expect-CT, HPKP, Feature-Policy) | securityheaders.com, Observatory |
+| **Content-Security-Policy** | Header and `<meta>` policies: `unsafe-inline` (nonce/hash/`strict-dynamic` aware), `unsafe-eval`, wildcard and `http:` sources, `object-src`, `base-uri`, CDN allow-lists that enable bypasses, reused or short nonces, deprecated directives, report-only policies | CSP Evaluator |
+| **Cookies** | Secure, HttpOnly, SameSite, `__Host-` / `__Secure-` prefix rules | Observatory |
+| **CORS** | Sends a fake Origin to see whether your site reflects it back; `*` with credentials; `null` | Observatory |
+| **Page content** | Mixed content, forms posting to `http://`, third-party scripts without integrity hashes or over plain HTTP | Observatory |
+| **TLS** | Certificate expiry, trust and chain, key strength, protocol version, TLS 1.3, whether TLS 1.0/1.1 are still accepted | SSL Labs |
+| **Disclosure** | Server and framework version headers, security.txt (incl. required `Expires`) | |
+| **DNS & email** *(not graded)* | CAA, DNSSEC, IPv6, SPF, DMARC, MTA-STS | internet.nl |
 
 ## Common tasks
 
@@ -141,9 +142,11 @@ To check a preview deployment, pass its URL (for example from your host's deploy
 
 ## How grading works
 
-Every site starts at 100. Problems take points away, and good practices add a few back (a strict Referrer-Policy, CSP `frame-ancestors`, Cross-Origin-Opener-Policy, well-configured cookies, integrity hashes on all third-party scripts). Grades use the same bands as Mozilla's HTTP Observatory: A+ from 100, A from 90, B from 70, and so on down to F.
+Every site starts at 100. Problems take points away, and good practices add points back (a strict CSP, `frame-ancestors`, a strict Referrer-Policy, COOP, CORP and COEP, well-configured cookies, integrity hashes, the HSTS preload list). As on Mozilla's HTTP Observatory, bonuses only count once a site already scores 90 without them, and grades use the same bands: A+ from 100, A from 90, B from 70, and so on down to F.
 
-Weights follow the Observatory's methodology, including its bonus for domains on the browsers' HSTS preload list, so results are close to what it reports. In our tests, 6 of 8 well-known sites got the identical grade. They're not guaranteed to be the same.
+httpaudit implements all 12 Observatory tests with its exact score modifiers. In our tests, 7 of 8 well-known sites got the identical grade **and** score. (The exception, google.com, is preloaded through an entry hard-coded in Chrome that hstspreload.org's API doesn't report.)
+
+Extra checks from other tools (CSP bypasses and nonce reuse, deprecated headers, legacy TLS, DNS and email) are reported with fixes, but most don't change the score, so the grade stays comparable with the Observatory's. DNS and email checks never change the grade.
 
 ## Options
 
@@ -165,7 +168,7 @@ Exit codes: `0` ok · `1` below `--fail-under`, or a regression with `--fail-on-
 ## FAQ
 
 **Is it safe to run against any site?**
-Yes. httpaudit makes a few ordinary requests: the page, its http:// version, `/.well-known/security.txt`, one request with a test Origin header, and a TLS handshake. It doesn't probe for vulnerabilities or send attack payloads.
+Yes. httpaudit makes a few ordinary requests: the page, its http:// version, `/.well-known/security.txt`, one request with a test Origin header, two TLS handshakes (one offering only TLS 1.0/1.1, to see whether the server still accepts them), and DNS lookups. It doesn't probe for vulnerabilities or send attack payloads. Domains are looked up on hstspreload.org and, for DNSSEC, Cloudflare's DNS-over-HTTPS resolver.
 
 **Why is the suggested CSP "Report-Only"?**
 A strict Content-Security-Policy can break a site that loads scripts from other domains. The starter policy is report-only, so the browser logs what it *would* block without blocking anything. Adjust it until the console is clean, then rename the header to `Content-Security-Policy`.

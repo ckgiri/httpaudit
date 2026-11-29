@@ -1,7 +1,7 @@
 {
   "name": "httpaudit",
-  "version": "1.1.0",
-  "description": "All-in-one website security check: headers, CSP, HSTS, redirects, TLS, cookies, CORS, mixed content and security.txt, graded A+ to F, with paste-ready fixes for Next.js, Vercel, Netlify, Nginx, Apache and Express. Whole-site scans, regression checks, SARIF and a GitHub Action. Zero dependencies.",
+  "version": "1.2.0",
+  "description": "All-in-one website security check: headers, CSP, HSTS, CORP/COEP/COOP, redirects, TLS, cookies, CORS, mixed content, DNS and email (CAA, DNSSEC, SPF, DMARC), graded A+ to F like the Mozilla Observatory, with paste-ready fixes for Next.js, Vercel, Netlify, Nginx, Apache and Express. Whole-site scans, regression checks, SARIF and a GitHub Action. Zero dependencies.",
   "keywords": [
     "security",
     "security-headers",

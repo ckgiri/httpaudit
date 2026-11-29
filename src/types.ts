@@ -1,6 +1,7 @@
 export type Status = "pass" | "warn" | "fail" | "info";
 
-export type Category = "transport" | "headers" | "csp" | "cookies" | "cors" | "content" | "tls" | "disclosure";
+/** "dns" covers DNS and email security (CAA, DNSSEC, SPF, DMARC…). Those checks are reported but don't change the grade. */
+export type Category = "transport" | "headers" | "csp" | "cookies" | "cors" | "content" | "tls" | "disclosure" | "dns";
 
 export interface Check {
   id: string;
@@ -30,7 +31,32 @@ export interface TlsInfo {
   issuer?: string;
   validTo?: string;
   daysLeft?: number;
+  /** "RSA", "EC" or another key type, and its size in bits. */
+  keyType?: string;
+  keyBits?: number;
+  /** Obsolete protocol versions the server still accepts when a client asks for them (e.g. ["TLSv1", "TLSv1.1"]). */
+  legacyProtocols?: string[];
   error?: string;
+}
+
+/** DNS and email security records for the scanned host and its registrable domain. Undefined fields couldn't be checked. */
+export interface DnsInfo {
+  /** The domain the email and DNSSEC checks ran on (e.g. example.com for www.example.com). */
+  domain: string;
+  /** CAA records (e.g. ['0 issue "letsencrypt.org"']), from the host or the nearest parent that has them. */
+  caa?: string[];
+  /** The domain's DNS answers are signed and validated (DNSSEC). */
+  dnssec?: boolean;
+  /** The host has an IPv6 (AAAA) address. */
+  ipv6?: boolean;
+  /** The domain receives email (has MX records). */
+  mx?: boolean;
+  /** The SPF record (TXT starting "v=spf1"), if any. */
+  spf?: string;
+  /** The DMARC record at _dmarc.domain, if any. */
+  dmarc?: string;
+  /** An MTA-STS record at _mta-sts.domain, if any. */
+  mtaSts?: string;
 }
 
 export interface Recommendation {
@@ -47,6 +73,7 @@ export interface AuditResult {
   /** Redirects from the http:// version of the site, when the scan started on https://. */
   httpRedirects?: Hop[];
   tls?: TlsInfo;
+  dns?: DnsInfo;
   headers: Record<string, string>;
   cookies: string[];
   checks: Check[];

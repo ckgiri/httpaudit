@@ -34,7 +34,8 @@ function fakeFetch(routes: Record<string, Route>, cors: Record<string, Route> = 
 const STRONG_HEADERS = {
   "content-type": "text/html; charset=utf-8",
   "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
-  "content-security-policy": "default-src 'self'; script-src 'self' 'nonce-r4nd0m'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; script-src 'self' 'sha256-B2yPHKaXnvFWtRChIbabYmUBFZdVfKKXHbWtWidDVF8='; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "cross-origin-opener-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=()",
@@ -73,14 +74,21 @@ describe("CSP", () => {
 
   test("weak policies", () => {
     const ids = (v: string) => analyzeCsp(v).map((c) => c.id);
-    expect(ids("default-src 'self' 'unsafe-inline' 'unsafe-eval'")).toEqual(["csp-unsafe-inline", "csp-unsafe-eval", "csp-object-src", "csp-base-uri"]);
+    expect(ids("default-src 'self' 'unsafe-inline' 'unsafe-eval'")).toEqual(["csp-unsafe-inline", "csp-unsafe-eval", "csp-base-uri"]);
+    // Like the Observatory: plugins are only a problem when nothing restricts them at all.
+    expect(ids("script-src 'self'")).toEqual(["csp-object-src", "csp-base-uri"]);
     expect(ids("script-src * ; object-src 'none'; base-uri 'none'")).toEqual(["csp-wide-sources"]);
     expect(ids("img-src 'self'")).toContain("csp-no-script-src");
   });
 
   test("nonces or strict-dynamic make 'unsafe-inline' harmless", () => {
-    expect(analyzeCsp("script-src 'self' 'unsafe-inline' 'nonce-abc'; object-src 'none'; base-uri 'self'")).toEqual([expect.objectContaining({ id: "csp", status: "pass" })]);
-    expect(analyzeCsp("script-src 'strict-dynamic' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'").map((c) => c.status)).toEqual(["pass"]);
+    expect(analyzeCsp("script-src 'self' 'unsafe-inline' 'nonce-r4nd0mR4nd0mR4nd0m'; object-src 'none'; base-uri 'self'")).toEqual([expect.objectContaining({ id: "csp", status: "pass", score: 0 })]);
+    // With default-src covering styles too, a strict policy earns the Observatory's bonus.
+    expect(analyzeCsp("default-src 'self'; script-src 'self' 'nonce-r4nd0mR4nd0mR4nd0m'; object-src 'none'; base-uri 'self'")[0]).toMatchObject({ id: "csp", score: 5 });
+    expect(analyzeCsp("default-src 'none'; script-src 'self'; base-uri 'none'")[0]).toMatchObject({ id: "csp", score: 10 });
+    expect(analyzeCsp("script-src 'strict-dynamic' 'nonce-r4nd0mR4nd0mR4nd0m' 'unsafe-inline' https:; object-src 'none'; base-uri 'self'").map((c) => c.status)).toEqual(["pass"]);
+    // 'strict-dynamic' without a nonce or hash is invalid, as on the Observatory.
+    expect(analyzeCsp("script-src 'strict-dynamic' https:; object-src 'none'").map((c) => c.id)).toContain("csp-strict-dynamic");
   });
 });
 
@@ -133,12 +141,12 @@ describe("scoring", () => {
 
 describe("audit", () => {
   test("a well-configured site gets A+ and no fixes", async () => {
-    const r = await audit("good.test", { fetch: strongSite.impl, tls: goodTls, now: Date.UTC(2026, 10, 28) });
+    const r = await audit("good.test", { fetch: strongSite.impl, tls: goodTls, dns: false, now: Date.UTC(2026, 10, 28) });
     expect(r.error).toBeUndefined();
     expect(r.finalUrl).toBe("https://good.test/");
     expect(r.checks.filter((c) => c.status === "fail" || c.status === "warn")).toEqual([]);
-    // 100 plus bonuses: frame-ancestors, strict Referrer-Policy, good cookies, integrity on external scripts.
-    expect(r).toMatchObject({ score: 120, grade: "A+", recommendations: [], notes: [] });
+    // 100 plus bonuses: strict CSP, frame-ancestors, strict Referrer-Policy, COOP, good cookies, integrity on external scripts.
+    expect(r).toMatchObject({ score: 135, grade: "A+", recommendations: [], notes: [] });
     expect(byId(r.checks, "hsts")!.message).toMatch(/preload list/);
     expect(byId(r.checks, "http-redirect")!.status).toBe("pass");
     expect(byId(r.checks, "security-txt")!.status).toBe("pass");
@@ -147,7 +155,7 @@ describe("audit", () => {
   });
 
   test("a badly configured site fails everything it can", async () => {
-    const r = await audit("https://weak.test", { fetch: weakSite.impl, tls: expiringTls });
+    const r = await audit("https://weak.test", { fetch: weakSite.impl, tls: expiringTls, dns: false });
     const status = Object.fromEntries(r.checks.map((c) => [c.id, c.status]));
     expect(status).toMatchObject({
       https: "pass",
@@ -162,14 +170,16 @@ describe("audit", () => {
       "cookies-httponly": "warn",
       "cookies-samesite": "warn",
       cors: "fail",
-      sri: "warn",
+      sri: "fail",
       "mixed-content": "fail",
       tls: "fail",
       disclosure: "warn",
       "security-txt": "info",
     });
     expect(byId(r.checks, "cors")!.score).toBe(-50);
-    expect(byId(r.checks, "sri")!.message).toMatch(/^2 script\(s\)/);
+    // A script over plain HTTP without integrity costs the most, as on the Observatory.
+    expect(byId(r.checks, "sri")).toMatchObject({ score: -50 });
+    expect(byId(r.checks, "sri")!.message).toMatch(/^1 script\(s\) from other domains load over plain HTTP/);
     expect(r).toMatchObject({ score: 0, grade: "F" });
     expect(r.recommendations.map((x) => x.name)).toEqual([
       "Strict-Transport-Security",
@@ -178,6 +188,7 @@ describe("audit", () => {
       "X-Content-Type-Options",
       "Referrer-Policy",
       "Permissions-Policy",
+      "Cross-Origin-Opener-Policy",
     ]);
     expect(r.notes.join(" ")).toMatch(/Redirect all http:\/\/ requests/);
     expect(r.notes.join(" ")).toMatch(/server_tokens off/);
@@ -185,15 +196,15 @@ describe("audit", () => {
 
   test("redirect loops and unreachable sites are errors, not crashes", async () => {
     const loop = fakeFetch({ "https://loop.test/": { status: 302, headers: { location: "/a" } }, "https://loop.test/a": { status: 302, headers: { location: "/" } } });
-    expect((await audit("https://loop.test/", { fetch: loop.impl, tls: goodTls })).error).toMatch(/redirect loop/);
-    const down = await audit("https://down.test/", { fetch: fakeFetch({}).impl, tls: goodTls });
+    expect((await audit("https://loop.test/", { fetch: loop.impl, tls: goodTls, dns: false })).error).toMatch(/redirect loop/);
+    const down = await audit("https://down.test/", { fetch: fakeFetch({}).impl, tls: goodTls, dns: false });
     expect(down).toMatchObject({ grade: "F", score: 0 });
     expect(down.error).toMatch(/Couldn't load https:\/\/down.test\//);
   });
 
   test("an HTTP-only site", async () => {
     const plain = fakeFetch({ "http://plain.test/": { headers: { "content-type": "text/plain" }, cookies: ["a=1; HttpOnly; SameSite=Lax"] } });
-    const r = await audit("http://plain.test/", { fetch: plain.impl, tls: goodTls });
+    const r = await audit("http://plain.test/", { fetch: plain.impl, tls: goodTls, dns: false });
     expect(byId(r.checks, "https")).toMatchObject({ status: "fail", score: -40 });
     expect(byId(r.checks, "http-redirect")!.status).toBe("fail");
     expect(byId(r.checks, "hsts")).toBeUndefined(); // HSTS only applies on https
@@ -205,9 +216,9 @@ describe("audit", () => {
       "http://csp.test/": { status: 301, headers: { location: "https://csp.test/" } },
       "https://csp.test/": { headers: { ...STRONG_HEADERS, "content-security-policy": "default-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; frame-ancestors 'none'" } },
     });
-    const r = await audit("https://csp.test/", { fetch: site.impl, tls: goodTls });
+    const r = await audit("https://csp.test/", { fetch: site.impl, tls: goodTls, dns: false });
     const csp = r.checks.filter((c) => c.category === "csp");
-    expect(csp.map((c) => c.id)).toEqual(["csp-unsafe-inline", "csp-wide-sources", "csp-unsafe-eval", "csp-object-src", "csp-base-uri"]);
+    expect(csp.map((c) => c.id)).toEqual(["csp-unsafe-inline", "csp-unsafe-eval", "csp-base-uri"]);
     expect(csp.reduce((s, c) => s + c.score, 0)).toBe(-20);
   });
 
@@ -215,7 +226,7 @@ describe("audit", () => {
     const site = fakeFetch({
       "https://www.shop.co.uk/": { headers: { "content-type": "text/html" }, body: `<script src="https://cdn.shop.co.uk/a.js"></script><script src="https://cdn.other.com/b.js"></script>` },
     });
-    const r = await audit("https://www.shop.co.uk/", { fetch: site.impl, tls: goodTls });
+    const r = await audit("https://www.shop.co.uk/", { fetch: site.impl, tls: goodTls, dns: false });
     expect(byId(r.checks, "sri")!.message).toMatch(/^1 script\(s\) from other domains .*cdn\.other\.com/);
   });
 
@@ -242,7 +253,7 @@ describe("fixes and output", () => {
   });
 
   test("terminal and markdown reports", async () => {
-    const r = await audit("https://weak.test", { fetch: weakSite.impl, tls: expiringTls });
+    const r = await audit("https://weak.test", { fetch: weakSite.impl, tls: expiringTls, dns: false });
     const text = formatResults([r], "terminal", { stack: "nextjs" });
     expect(text).toMatch(/^httpaudit · https:\/\/weak.test\/ · Grade F · score 0/);
     expect(text).toMatch(/Security headers\n\s+✗ Strict-Transport-Security -20/);
@@ -256,7 +267,7 @@ describe("CLI", () => {
   async function cli(args: string[], fetchImpl: typeof fetch) {
     let stdout = "";
     let stderr = "";
-    const code = await runCli(args, { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), color: false, audit: { fetch: fetchImpl, tls: goodTls } });
+    const code = await runCli(args, { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), color: false, audit: { fetch: fetchImpl, tls: goodTls, dns: false } });
     return { code, stdout, stderr };
   }
 
@@ -269,7 +280,7 @@ describe("CLI", () => {
 
   test("formats and errors", async () => {
     const json = await cli(["good.test", "--format", "json"], strongSite.impl);
-    expect(JSON.parse(json.stdout)).toMatchObject({ grade: "A+", score: 120 });
+    expect(JSON.parse(json.stdout)).toMatchObject({ grade: "A+", score: 135 });
     expect((await cli(["good.test", "--fix", "rails"], strongSite.impl)).stderr).toMatch(/--fix must be one of/);
     expect((await cli(["good.test", "--fail-under", "Z"], strongSite.impl)).code).toBe(2);
     expect((await cli(["https://down.test"], fakeFetch({}).impl)).code).toBe(2);

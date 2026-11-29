@@ -80,6 +80,11 @@ export function analyzeCookies(setCookies: string[], https: boolean, hsts = fals
   if (badPrefix.length) {
     out.push({ id: "cookies-prefix", category: "cookies", title: "Cookie name prefixes", status: "fail", score: -10, message: `Browsers ignore these because they break their prefix rules (__Host- needs Secure, Path=/ and no Domain): ${list(badPrefix)}.` });
   }
-  if (!out.length) out.push({ id: "cookies", category: "cookies", title: "Cookies", status: "pass", score: https ? 5 : 0, message: `All ${cookies.length} cookie(s) use Secure, HttpOnly and SameSite.` });
+  // The Observatory's bonus: every cookie Secure and SameSite, and session cookies HttpOnly. Analytics cookies
+  // without HttpOnly are still listed above, but don't block it.
+  const goodSameSite = cookies.every((c) => /^(lax|strict|none)$/i.test(c.attributes.get("samesite") ?? ""));
+  const bonus = https && !insecure.length && goodSameSite && !out.some((x) => x.score < 0);
+  if (!out.length) out.push({ id: "cookies", category: "cookies", title: "Cookies", status: "pass", score: bonus ? 5 : 0, message: `All ${cookies.length} cookie(s) use Secure, HttpOnly and SameSite.` });
+  else if (bonus) out.unshift({ id: "cookies", category: "cookies", title: "Cookies", status: "pass", score: 5, message: `All ${cookies.length} cookie(s) use Secure and SameSite, and session cookies are HttpOnly.` });
   return out;
 }

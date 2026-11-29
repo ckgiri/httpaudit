@@ -1,10 +1,11 @@
-export { audit, inspectTls, normalizeUrl, type AuditOptions } from "./audit.js";
-export { analyze, score, recommend, RECOMMENDED, GRADE_ORDER, type AnalyzeInput } from "./checks.js";
-export { parseCsp, analyzeCsp } from "./csp.js";
+export { audit, inspectTls, normalizeUrl, type AuditOptions, type TlsOptions } from "./audit.js";
+export { lookupDns } from "./dns.js";
+export { analyze, score, recommend, siteOf, RECOMMENDED, GRADE_ORDER, MIN_SCORE_FOR_BONUS, type AnalyzeInput } from "./checks.js";
+export { parseCsp, analyzeCsp, metaCsp, type CspOptions } from "./csp.js";
 export { parseSetCookie, analyzeCookies, type Cookie } from "./cookies.js";
 export { renderFix, STACKS, type Stack } from "./fixes.js";
 export { formatResults, type OutputFormat, type FormatOptions } from "./format.js";
 export { compare, parseBaseline, type Change, type Comparison } from "./baseline.js";
 export { toSarif } from "./sarif.js";
 export { discoverPages, type SitemapOptions } from "./sitemap.js";
-export type { AuditResult, Check, Category, Hop, Recommendation, Status, TlsInfo } from "./types.js";
+export type { AuditResult, Check, Category, DnsInfo, Hop, Recommendation, Status, TlsInfo } from "./types.js";

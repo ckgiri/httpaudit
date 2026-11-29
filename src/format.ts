@@ -41,6 +41,7 @@ const SECTION: Array<[Check["category"][], string]> = [
   [["content"], "Page content"],
   [["tls"], "TLS"],
   [["disclosure"], "Disclosure"],
+  [["dns"], "DNS & email (not graded)"],
 ];
 
 function chain(hops: Hop[]): string {

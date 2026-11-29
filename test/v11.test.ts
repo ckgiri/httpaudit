@@ -49,15 +49,15 @@ function site(home: Record<string, string>, extra: Record<string, Route> = {}) {
 describe("HSTS preload list", () => {
   test("a preloaded domain earns the bonus", async () => {
     const preloaded = site(GOOD, { "https://hstspreload.org/api/v2/status?domain=s.test": { body: JSON.stringify({ status: "preloaded" }) } });
-    const r = await audit("https://s.test/", { fetch: preloaded.impl, tls: goodTls });
+    const r = await audit("https://s.test/", { fetch: preloaded.impl, tls: goodTls, dns: false });
     expect(r.checks.find((c) => c.id === "hsts")).toMatchObject({ score: 5, message: expect.stringMatching(/preload list/) });
     const notListed = site(GOOD, { "https://hstspreload.org/api/v2/status?domain=s.test": { body: JSON.stringify({ status: "unknown" }) } });
-    expect((await audit("https://s.test/", { fetch: notListed.impl, tls: goodTls })).checks.find((c) => c.id === "hsts")!.score).toBe(0);
+    expect((await audit("https://s.test/", { fetch: notListed.impl, tls: goodTls, dns: false })).checks.find((c) => c.id === "hsts")!.score).toBe(0);
   });
 
   test("page-only audits skip site-wide checks", async () => {
     const s = site(GOOD);
-    const r = await audit("https://s.test/", { fetch: s.impl, tls: goodTls, pageOnly: true });
+    const r = await audit("https://s.test/", { fetch: s.impl, tls: goodTls, dns: false, pageOnly: true });
     expect(s.calls.filter((u) => u.includes("security.txt") || u.startsWith("http://") || u.includes("hstspreload"))).toEqual([]);
     expect(r.checks.map((c) => c.id)).not.toEqual(expect.arrayContaining(["http-redirect"]));
     expect(r.checks.find((c) => c.id === "tls")).toBeUndefined();
@@ -66,8 +66,8 @@ describe("HSTS preload list", () => {
 
 describe("baseline comparison", () => {
   test("regressions and improvements per check and score", async () => {
-    const before = await audit("https://s.test/", { fetch: site(GOOD).impl, tls: goodTls });
-    const after = await audit("https://s.test/", { fetch: site(NO_CSP).impl, tls: goodTls });
+    const before = await audit("https://s.test/", { fetch: site(GOOD).impl, tls: goodTls, dns: false });
+    const after = await audit("https://s.test/", { fetch: site(NO_CSP).impl, tls: goodTls, dns: false });
     const worse = compare([after], [before]);
     // Dropping the CSP also drops its frame-ancestors rule, so clickjacking protection regresses too.
     expect(worse.regressions.map((c) => c.id)).toEqual(["score", "csp", "xfo"]);
@@ -86,7 +86,7 @@ describe("baseline comparison", () => {
 
 describe("SARIF", () => {
   test("failed checks are errors, warnings are warnings, rules are unique", async () => {
-    const r = await audit("https://s.test/", { fetch: site({ "content-type": "text/html", "referrer-policy": "unsafe-url" }).impl, tls: goodTls });
+    const r = await audit("https://s.test/", { fetch: site({ "content-type": "text/html", "referrer-policy": "unsafe-url" }).impl, tls: goodTls, dns: false });
     const sarif = JSON.parse(toSarif([r, { ...r, error: "Couldn't load https://down.test/", checks: [] }]));
     expect(sarif.version).toBe("2.1.0");
     const run = sarif.runs[0];
@@ -130,7 +130,7 @@ describe("CLI", () => {
   async function cli(args: string[], fetchImpl: typeof fetch) {
     let stdout = "";
     let stderr = "";
-    const code = await runCli(args, { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), color: false, audit: { fetch: fetchImpl, tls: goodTls } });
+    const code = await runCli(args, { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), color: false, audit: { fetch: fetchImpl, tls: goodTls, dns: false } });
     return { code, stdout, stderr };
   }
 

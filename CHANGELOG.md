@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+Every check from the Mozilla HTTP Observatory, securityheaders.com, Google's CSP Evaluator, SSL Labs and internet.nl, in one scan.
+
+- **Observatory parity:** all 12 Observatory tests with its exact score modifiers. New: Cross-Origin-Resource-Policy and Cross-Origin-Embedder-Policy (+10 each), COOP `noopener-allow-popups`, CSP bonus (+5, or +10 with `default-src 'none'`), `http:` sources in any CSP directive, CSP in `<meta>` tags, the strictest of several policies, `'strict-dynamic'` without a nonce, scripts over plain HTTP (−50), Referrer-Policy via `<meta>` and invalid values, X-Frame-Options +5 and ALLOW-FROM, HSTS preload applied even without the header, and bonuses only counting once the score is already 90+. Same grade **and score** as the Observatory on 7 of 8 well-known sites tested (google.com differs: its preload entry is hard-coded in Chrome and not reported by hstspreload.org).
+- **CSP Evaluator checks:** whole-CDN allow-lists that enable bypasses (cdnjs, jsDelivr, unpkg, googleapis…), nonces that repeat across responses (−20) or are too short, deprecated directives.
+- **securityheaders.com extras:** deprecated headers (X-XSS-Protection, Expect-CT, Public-Key-Pins, Feature-Policy, P3P), more version-leaking headers.
+- **SSL Labs-style TLS:** whether TLS 1.0/1.1 are still accepted, TLS 1.3 support, weak RSA/EC keys, clear messages for incomplete chains, self-signed and wrong-name certificates. Servers that only speak TLS 1.0/1.1 are now described instead of reported as unreachable.
+- **DNS & email (not graded):** CAA, DNSSEC, IPv6, SPF, DMARC and MTA-STS, in a new `dns` category. Reported for completeness; they don't change the grade, so it stays comparable with the Observatory. `audit(url, { dns: false })` skips them.
+- Also: forms that submit to `http://`, `Access-Control-Allow-Origin: null`, security.txt without the required `Expires`.
+- Hosting subdomains (`*.vercel.app`, `*.github.io`, `*.netlify.app`…) are treated as separate sites.
+- Library: `inspectTls(host, port, { lookup })` accepts a custom DNS lookup (e.g. one that refuses private addresses); new exports `lookupDns`, `metaCsp`, `siteOf`, `MIN_SCORE_FOR_BONUS`, and the `DnsInfo` type.
+
 ## 1.1.0
 
 - **GitHub Action** (`ckgiri/httpaudit@v1`): job summary, one updatable pull request comment, SARIF file, `fail-under`, `sitemap`, `baseline` and `fail-on-regression` inputs.

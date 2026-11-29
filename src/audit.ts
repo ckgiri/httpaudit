@@ -1,10 +1,13 @@
 import { analyze, recommend, score, siteOf } from "./checks.js";
-import type { AuditResult, Hop, TlsInfo } from "./types.js";
+import { lookupDns } from "./dns.js";
+import type { AuditResult, DnsInfo, Hop, TlsInfo } from "./types.js";
 
 export interface AuditOptions {
   fetch?: typeof fetch;
   /** Inspect the TLS certificate (replaceable for tests). */
   tls?: (host: string, port: number) => Promise<TlsInfo>;
+  /** Look up DNS and email records (replaceable for tests; pass false to skip). */
+  dns?: ((host: string) => Promise<DnsInfo>) | false;
   /** Per-request timeout. Default 15000 ms. */
   timeoutMs?: number;
   now?: number;
@@ -99,30 +102,88 @@ async function readLimited(res: Response): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, MAX_HTML));
 }
 
-/** Certificate details from a direct TLS connection. Never throws. */
-export async function inspectTls(host: string, port: number, timeoutMs = 10_000, now = Date.now()): Promise<TlsInfo> {
-  const tls = await import("node:tls");
-  return new Promise((done) => {
-    const socket = tls.connect({ host, port, servername: host, rejectUnauthorized: false, timeout: timeoutMs }, () => {
-      const cert = socket.getPeerCertificate();
-      const validTo = cert?.valid_to ? new Date(cert.valid_to) : undefined;
-      done({
-        connected: true,
-        authorized: socket.authorized,
-        authorizationError: socket.authorizationError ? String(socket.authorizationError) : undefined,
-        protocol: socket.getProtocol() ?? undefined,
-        issuer: (cert?.issuer?.O as string | undefined) ?? (cert?.issuer?.CN as string | undefined),
-        validTo: validTo ? validTo.toISOString().slice(0, 10) : undefined,
-        daysLeft: validTo ? Math.floor((validTo.getTime() - now) / 86_400_000) : undefined,
-      });
-      socket.end();
-    });
+export interface TlsOptions {
+  timeoutMs?: number;
+  now?: number;
+  /** Custom DNS lookup for the connection (e.g. one that refuses private addresses). */
+  lookup?: import("node:net").LookupFunction;
+  /** Also try TLS 1.0/1.1 to see whether the server still accepts them. Default true. */
+  probeLegacy?: boolean;
+}
+
+type TlsModule = typeof import("node:tls");
+
+const LEGACY: import("node:tls").ConnectionOptions = { minVersion: "TLSv1", maxVersion: "TLSv1.1", ciphers: "DEFAULT@SECLEVEL=0" };
+
+function handshake(tls: TlsModule, host: string, port: number, o: TlsOptions, extra: import("node:tls").ConnectionOptions = {}): Promise<import("node:tls").TLSSocket> {
+  return new Promise((resolve, reject) => {
+    // SNI takes a hostname, never an IP address.
+    const socket = tls.connect({ host, port, servername: /^[\d.]+$|:/.test(host) ? undefined : host, rejectUnauthorized: false, timeout: o.timeoutMs ?? 10_000, lookup: o.lookup, ...extra }, () => resolve(socket));
     socket.on("timeout", () => {
       socket.destroy();
-      done({ connected: false, authorized: false, error: "timed out" });
+      reject(new Error("timed out"));
     });
-    socket.on("error", (error) => done({ connected: false, authorized: false, error: error.message }));
+    socket.on("error", reject);
   });
+}
+
+/** Whether the server completes a handshake capped at TLS 1.1 (OpenSSL needs security level 0 to offer it at all). */
+async function legacyVersions(tls: TlsModule, host: string, port: number, o: TlsOptions): Promise<string[] | undefined> {
+  try {
+    const socket = await handshake(tls, host, port, o, LEGACY);
+    const protocol = socket.getProtocol();
+    socket.end();
+    return protocol ? [protocol] : [];
+  } catch (error) {
+    // A refused handshake means legacy versions are off; a network failure means we don't know.
+    return /timed out|ECONNRESET|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|private|reserved/i.test((error as Error).message) ? undefined : [];
+  }
+}
+
+/** Certificate and protocol details from direct TLS connections. Never throws. */
+export async function inspectTls(host: string, port: number, timeoutMsOrOptions: number | TlsOptions = 10_000, now = Date.now()): Promise<TlsInfo> {
+  const o: TlsOptions = typeof timeoutMsOrOptions === "number" ? { timeoutMs: timeoutMsOrOptions, now } : timeoutMsOrOptions;
+  const at = o.now ?? now;
+  const tls = await import("node:tls");
+  const legacy = o.probeLegacy === false ? Promise.resolve(undefined) : legacyVersions(tls, host, port, o);
+  const describe = (socket: import("node:tls").TLSSocket): TlsInfo => {
+    const cert = socket.getPeerCertificate() as import("node:tls").PeerCertificate & { asn1Curve?: string; nistCurve?: string; bits?: number };
+    const validTo = cert?.valid_to ? new Date(cert.valid_to) : undefined;
+    const ec = Boolean(cert?.asn1Curve || cert?.nistCurve);
+    const curveBits = Number(/(\d{3})/.exec(cert?.nistCurve ?? cert?.asn1Curve ?? "")?.[1] ?? NaN);
+    return {
+      connected: true,
+      authorized: socket.authorized,
+      authorizationError: socket.authorizationError ? String((socket.authorizationError as Error & { code?: string }).code ?? socket.authorizationError) : undefined,
+      protocol: socket.getProtocol() ?? undefined,
+      issuer: (cert?.issuer?.O as string | undefined) ?? (cert?.issuer?.CN as string | undefined),
+      validTo: validTo ? validTo.toISOString().slice(0, 10) : undefined,
+      daysLeft: validTo ? Math.floor((validTo.getTime() - at) / 86_400_000) : undefined,
+      keyType: ec ? "EC" : cert?.modulus ? "RSA" : undefined,
+      keyBits: cert?.bits ?? (Number.isFinite(curveBits) ? curveBits : undefined),
+    };
+  };
+  try {
+    const socket = await handshake(tls, host, port, o);
+    const info = describe(socket);
+    socket.end();
+    info.legacyProtocols = await legacy;
+    return info;
+  } catch (error) {
+    const versions = await legacy.catch(() => undefined);
+    // A server that only speaks TLS 1.0/1.1 refuses modern clients; describe it over the old protocol instead.
+    if (versions?.length) {
+      try {
+        const socket = await handshake(tls, host, port, o, LEGACY);
+        const info = describe(socket);
+        socket.end();
+        return { ...info, legacyProtocols: versions };
+      } catch {
+        // fall through
+      }
+    }
+    return { connected: false, authorized: false, error: (error as Error).message };
+  }
 }
 
 /** Audit one URL: redirects, headers, cookies, CORS, page content, TLS and security.txt. */
@@ -142,22 +203,26 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
   const final = new URL(finalUrl);
 
   const site = !options.pageOnly;
-  const sendsHsts = Boolean(main.final.headers.get("strict-transport-security"));
   const tasks = await Promise.allSettled([
     // The http:// version, to check the HTTPS upgrade.
     site && url.startsWith("https:") ? follow(url.replace(/^https:/, "http:"), f, timeoutMs) : Promise.resolve(undefined),
     // CORS: does the site echo back an arbitrary Origin?
     f(finalUrl, { redirect: "manual", headers: { "user-agent": UA, origin: PROBE_ORIGIN }, signal: AbortSignal.timeout(timeoutMs) }),
     site ? f(`${final.origin}/.well-known/security.txt`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(timeoutMs) }) : Promise.reject(new Error("skipped")),
-    site && final.protocol === "https:" ? (options.tls ?? ((h, p) => inspectTls(h, p, timeoutMs, options.now)))(final.hostname, Number(final.port || 443)) : Promise.resolve(undefined),
-    site && final.protocol === "https:" && sendsHsts ? hstsPreloaded(final.hostname, f, timeoutMs) : Promise.resolve(undefined),
-  ]);
+    site && final.protocol === "https:" ? (options.tls ?? ((h, p) => inspectTls(h, p, { timeoutMs, now: options.now })))(final.hostname, Number(final.port || 443)) : Promise.resolve(undefined),
+    // Preloaded domains are HTTPS-only in browsers even without the header, as the Observatory accounts for.
+    site && final.protocol === "https:" ? hstsPreloaded(final.hostname, f, timeoutMs) : Promise.resolve(undefined),
+    site && options.dns !== false ? (options.dns ?? ((h: string) => lookupDns(h, f, timeoutMs)))(final.hostname) : Promise.resolve(undefined),
+  ] as const);
 
-  const [httpTask, corsTask, txtTask, tlsTask, preloadTask] = tasks;
+  const [httpTask, corsTask, txtTask, tlsTask, preloadTask, dnsTask] = tasks;
+  let secondResponseCsp: string | undefined;
   let cors: { reflected: boolean; credentials: boolean } | undefined;
   if (corsTask.status === "fulfilled") {
     const r = corsTask.value;
     cors = { reflected: r.headers.get("access-control-allow-origin") === PROBE_ORIGIN, credentials: r.headers.get("access-control-allow-credentials")?.toLowerCase() === "true" };
+    // The probe is a second request for the same page: a CSP nonce that comes back unchanged isn't a nonce.
+    secondResponseCsp = r.headers.get("content-security-policy") ?? undefined;
     r.body?.cancel().catch(() => {});
   }
   let securityTxt: { found: boolean; expires?: string } | undefined;
@@ -185,6 +250,8 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
     securityTxt,
     tls: tlsTask.status === "fulfilled" ? tlsTask.value : undefined,
     hstsPreloaded: preloadTask.status === "fulfilled" ? preloadTask.value === true : false,
+    dns: dnsTask.status === "fulfilled" ? dnsTask.value : undefined,
+    secondResponseCsp,
     now: options.now,
   });
   const { score: value, grade } = score(checks);
@@ -196,6 +263,7 @@ export async function audit(input: string, options: AuditOptions = {}): Promise<
     redirects: main.hops,
     httpRedirects: httpTask.status === "fulfilled" ? httpTask.value?.hops : undefined,
     tls: tlsTask.status === "fulfilled" ? tlsTask.value : undefined,
+    dns: dnsTask.status === "fulfilled" ? dnsTask.value : undefined,
     headers,
     cookies: main.cookies,
     checks,
