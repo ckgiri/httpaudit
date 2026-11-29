@@ -1,5 +1,5 @@
 name: httpaudit
-description: Website security check (headers, CSP, HSTS, redirects, TLS, cookies, CORS). Grades A+ to F, comments on pull requests, fails on low grades or regressions.
+description: "Website security check: headers, CSP, HSTS, TLS, cookies, CORS. Grades A+ to F and fails CI on low grades or regressions."
 author: CK Giri
 branding:
   icon: shield
