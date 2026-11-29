@@ -24,13 +24,13 @@
   ],
   "license": "MIT",
   "author": "CK Giri <ckgdev@gmail.com>",
-  "homepage": "https://github.com/ckgiri/httpaudit",
+  "homepage": "https://github.com/httpaudit/httpaudit",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ckgiri/httpaudit.git"
+    "url": "git+https://github.com/httpaudit/httpaudit.git"
   },
   "bugs": {
-    "url": "https://github.com/ckgiri/httpaudit/issues"
+    "url": "https://github.com/httpaudit/httpaudit/issues"
   },
   "type": "module",
   "sideEffects": false,

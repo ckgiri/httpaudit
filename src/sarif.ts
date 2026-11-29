@@ -16,7 +16,7 @@ const HELP_URI: Record<string, string> = {
   "mixed-content": "https://developer.mozilla.org/docs/Web/Security/Mixed_content",
 };
 
-const helpFor = (id: string) => HELP_URI[id] ?? (id.startsWith("csp-") ? HELP_URI.csp : id.startsWith("cookies") ? "https://developer.mozilla.org/docs/Web/HTTP/Cookies#security" : "https://github.com/ckgiri/httpaudit#what-it-checks");
+const helpFor = (id: string) => HELP_URI[id] ?? (id.startsWith("csp-") ? HELP_URI.csp : id.startsWith("cookies") ? "https://developer.mozilla.org/docs/Web/HTTP/Cookies#security" : "https://github.com/httpaudit/httpaudit#what-it-checks");
 
 /**
  * SARIF 2.1.0 for GitHub code scanning and other CI dashboards.
@@ -37,7 +37,7 @@ export function toSarif(results: AuditResult[]): string {
           driver: {
             name: "httpaudit",
             version: VERSION,
-            informationUri: "https://github.com/ckgiri/httpaudit",
+            informationUri: "https://github.com/httpaudit/httpaudit",
             rules: [...rules.values()].map((c) => ({
               id: c.id,
               name: c.title.replace(/[^A-Za-z0-9]+/g, ""),

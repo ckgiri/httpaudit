@@ -1,7 +1,7 @@
 # httpaudit
 
 [![npm](https://img.shields.io/npm/v/httpaudit)](https://www.npmjs.com/package/httpaudit)
-[![Self-test](https://github.com/ckgiri/httpaudit/actions/workflows/self-test.yml/badge.svg)](https://github.com/ckgiri/httpaudit/actions/workflows/self-test.yml)
+[![Self-test](https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml/badge.svg)](https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml)
 ![license](https://img.shields.io/npm/l/httpaudit)
 
 **Check your website's security in one command, and get the exact config to fix it.**
@@ -11,7 +11,7 @@ httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CS
 **Try it in your browser, no install: [httpaudit.vercel.app](https://httpaudit.vercel.app)** (example report: [github.com](https://httpaudit.vercel.app/r/github.com))
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ckgiri/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">
+  <img src="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">
 </p>
 
 Add `--fix nextjs` and the same report ends with config you can paste:
@@ -37,7 +37,7 @@ module.exports = {
 Fix the issues, run it again, and aim for this:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ckgiri/httpaudit/main/docs/a-plus.svg" alt="httpaudit report for github.com: Grade A+, score 105. Every HTTPS, header, CORS and TLS check passes, with bonus points for CSP frame-ancestors and a strict Referrer-Policy" width="100%">
+  <img src="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/a-plus.svg" alt="httpaudit report for github.com: Grade A+, score 105. Every HTTPS, header, CORS and TLS check passes, with bonus points for CSP frame-ancestors and a strict Referrer-Policy" width="100%">
 </p>
 <p align="center"><sub>Both screenshots are real httpaudit output, regenerated with <code>npm run screenshots</code>.</sub></p>
 
@@ -114,7 +114,7 @@ jobs:
   httpaudit:
     runs-on: ubuntu-latest
     steps:
-      - uses: ckgiri/httpaudit@v1
+      - uses: httpaudit/httpaudit@v1
         with:
           url: https://yoursite.com
           fail-under: B

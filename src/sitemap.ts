@@ -1,4 +1,4 @@
-const UA = "httpaudit (+https://github.com/ckgiri/httpaudit)";
+const UA = "httpaudit (+https://github.com/httpaudit/httpaudit)";
 const MAX_SITEMAPS = 20;
 
 const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");

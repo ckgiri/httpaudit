@@ -29,7 +29,7 @@ async function hstsPreloaded(host: string, f: typeof fetch, timeoutMs: number): 
   return false;
 }
 
-const UA = "httpaudit (+https://github.com/ckgiri/httpaudit)";
+const UA = "httpaudit (+https://github.com/httpaudit/httpaudit)";
 const MAX_HOPS = 10;
 const MAX_HTML = 2 * 1024 * 1024;
 const PROBE_ORIGIN = "https://httpaudit-cors-probe.example";
