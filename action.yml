@@ -1,4 +1,4 @@
-name: httpaudit
+name: HTTP Audit
 description: "Website security check: headers, CSP, HSTS, TLS, cookies, CORS. Grades A+ to F and fails CI on low grades or regressions."
 author: CK Giri
 branding:
