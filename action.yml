@@ -76,16 +76,21 @@ runs:
       run: |
         set +e
         report="${RUNNER_TEMP}/httpaudit-report.md"
+        # Paths are relative to the repository; make them absolute because httpaudit runs from a temp folder.
+        abs() { case "$1" in /*) echo "$1" ;; *) echo "${GITHUB_WORKSPACE}/$1" ;; esac; }
         args=()
         read -r -a urls <<< "$INPUT_URL"
         args+=("${urls[@]}")
         [ -n "$INPUT_FAIL_UNDER" ] && args+=(--fail-under "$INPUT_FAIL_UNDER")
         [ -n "$INPUT_FIX" ] && args+=(--fix "$INPUT_FIX")
         [ "$INPUT_SITEMAP" = "true" ] && args+=(--sitemap --max-pages "$INPUT_MAX_PAGES")
-        [ -n "$INPUT_BASELINE" ] && args+=(--baseline "$INPUT_BASELINE")
+        [ -n "$INPUT_BASELINE" ] && args+=(--baseline "$(abs "$INPUT_BASELINE")")
         [ "$INPUT_FAIL_ON_REGRESSION" = "true" ] && args+=(--fail-on-regression)
-        [ -n "$INPUT_SARIF" ] && args+=(--sarif "$INPUT_SARIF")
-        npx --yes "httpaudit@${INPUT_VERSION}" "${args[@]}" --format markdown --output "$report"
+        [ -n "$INPUT_SARIF" ] && args+=(--sarif "$(abs "$INPUT_SARIF")")
+        # Run outside the repository: inside a project whose package.json is named "httpaudit",
+        # npx would look for a local install instead of downloading the published package.
+        mkdir -p "${RUNNER_TEMP}/httpaudit-run"
+        (cd "${RUNNER_TEMP}/httpaudit-run" && npx --yes "httpaudit@${INPUT_VERSION}" "${args[@]}" --format markdown --output "$report")
         code=$?
         if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
