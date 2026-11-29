@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1330" height="1190" viewBox="0 0 1330 1190" role="img" aria-label="httpaudit: a site that needs work">
+  <rect width="1330" height="1190" rx="10" fill="#0d1117"/>
+  <rect width="1330" height="34" rx="10" fill="#161b22"/>
+  <rect y="24" width="1330" height="10" fill="#161b22"/>
+  <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+  <text x="665" y="22" text-anchor="middle" fill="#8b949e" font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" font-size="12">httpaudit: a site that needs work</text>
+  <g font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="14" xml:space="preserve">
+    <text x="20" y="52"><tspan fill="#7ee787">$</tspan><tspan fill="#e6edf3"> npx httpaudit example.com</tspan></text>
+    <text x="20" y="72"></text>
+    <text x="20" y="92"><tspan fill="#e6edf3" font-weight="700">httpaudit</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> https://example.com/ </tspan><tspan fill="#8b949e">·</tspan><tspan fill="#e6edf3"> Grade </tspan><tspan fill="#ff7b72" font-weight="700">F</tspan><tspan fill="#e6edf3"> </tspan><tspan fill="#8b949e">· score 10</tspan></text>
+    <text x="20" y="112"><tspan fill="#8b949e">4 passed · 5 failed · 1 warning</tspan></text>
+    <text x="20" y="132"><tspan fill="#8b949e">From http: http://example.com/ 200</tspan></text>
+    <text x="20" y="152"></text>
+    <text x="20" y="172"><tspan fill="#e6edf3" font-weight="700">HTTPS &amp; redirects</tspan></text>
+    <text x="20" y="192"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> HTTPS</tspan></text>
+    <text x="20" y="212"><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">✗</tspan><tspan fill="#e6edf3"> HTTP → HTTPS redirect</tspan><tspan fill="#8b949e"> -20</tspan></text>
+    <text x="20" y="232"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">http:// doesn't redirect to https://, so visitors who type the bare domain stay on an insecure connection.</tspan></text>
+    <text x="20" y="252"></text>
+    <text x="20" y="272"><tspan fill="#e6edf3" font-weight="700">Security headers</tspan></text>
+    <text x="20" y="292"><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">✗</tspan><tspan fill="#e6edf3"> Strict-Transport-Security</tspan><tspan fill="#8b949e"> -20</tspan></text>
+    <text x="20" y="312"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Missing HSTS: browsers may still try http:// first, which can be intercepted.</tspan></text>
+    <text x="20" y="332"><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">✗</tspan><tspan fill="#e6edf3"> Content-Security-Policy</tspan><tspan fill="#8b949e"> -25</tspan></text>
+    <text x="20" y="352"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Missing CSP: nothing limits which scripts can run, the main defense against XSS.</tspan></text>
+    <text x="20" y="372"><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">✗</tspan><tspan fill="#e6edf3"> Clickjacking protection</tspan><tspan fill="#8b949e"> -20</tspan></text>
+    <text x="20" y="392"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">No X-Frame-Options or CSP frame-ancestors: other sites can embed this page in a frame and trick users into clicking (clickjacking).</tspan></text>
+    <text x="20" y="412"><tspan fill="#e6edf3">  </tspan><tspan fill="#ff7b72">✗</tspan><tspan fill="#e6edf3"> X-Content-Type-Options</tspan><tspan fill="#8b949e"> -5</tspan></text>
+    <text x="20" y="432"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Missing X-Content-Type-Options: nosniff, so browsers may run an upload as a script.</tspan></text>
+    <text x="20" y="452"><tspan fill="#e6edf3">  </tspan><tspan fill="#e3b341">⚠</tspan><tspan fill="#e6edf3"> Referrer-Policy</tspan></text>
+    <text x="20" y="472"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Not set. Browsers default to strict-origin-when-cross-origin, but set it explicitly so it doesn't depend on the browser.</tspan></text>
+    <text x="20" y="492"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">•</tspan><tspan fill="#e6edf3"> Cross-Origin-Opener-Policy</tspan></text>
+    <text x="20" y="512"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Not set. Optional: same-origin isolates this window from pages it opens or is opened by (test sign-in popups first).</tspan></text>
+    <text x="20" y="532"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">•</tspan><tspan fill="#e6edf3"> Permissions-Policy</tspan></text>
+    <text x="20" y="552"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Not set. Optional: disable features you don't use (camera, microphone, geolocation).</tspan></text>
+    <text x="20" y="572"></text>
+    <text x="20" y="592"><tspan fill="#e6edf3" font-weight="700">Cookies</tspan></text>
+    <text x="20" y="612"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">•</tspan><tspan fill="#e6edf3"> Cookies</tspan></text>
+    <text x="20" y="632"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">No cookies set on this page.</tspan></text>
+    <text x="20" y="652"></text>
+    <text x="20" y="672"><tspan fill="#e6edf3" font-weight="700">CORS</tspan></text>
+    <text x="20" y="692"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> CORS</tspan></text>
+    <text x="20" y="712"></text>
+    <text x="20" y="732"><tspan fill="#e6edf3" font-weight="700">TLS</tspan></text>
+    <text x="20" y="752"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> TLS certificate</tspan></text>
+    <text x="20" y="772"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">Valid and trusted, expires in 85 days (SSL Corporation).</tspan></text>
+    <text x="20" y="792"><tspan fill="#e6edf3">  </tspan><tspan fill="#7ee787">✓</tspan><tspan fill="#e6edf3"> TLS version</tspan></text>
+    <text x="20" y="812"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">TLSv1.3.</tspan></text>
+    <text x="20" y="832"></text>
+    <text x="20" y="852"><tspan fill="#e6edf3" font-weight="700">Disclosure</tspan></text>
+    <text x="20" y="872"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">•</tspan><tspan fill="#e6edf3"> security.txt</tspan></text>
+    <text x="20" y="892"><tspan fill="#e6edf3">    </tspan><tspan fill="#8b949e">No /.well-known/security.txt. Add one so researchers know how to report vulnerabilities (securitytxt.org).</tspan></text>
+    <text x="20" y="912"></text>
+    <text x="20" y="932"><tspan fill="#e6edf3" font-weight="700">How to fix</tspan></text>
+    <text x="20" y="952"><tspan fill="#e6edf3">  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload</tspan></text>
+    <text x="20" y="972"><tspan fill="#e6edf3">  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-…</tspan></text>
+    <text x="20" y="992"><tspan fill="#e6edf3">  X-Frame-Options: SAMEORIGIN</tspan></text>
+    <text x="20" y="1012"><tspan fill="#e6edf3">  X-Content-Type-Options: nosniff</tspan></text>
+    <text x="20" y="1032"><tspan fill="#e6edf3">  Referrer-Policy: strict-origin-when-cross-origin</tspan></text>
+    <text x="20" y="1052"><tspan fill="#e6edf3">  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()</tspan></text>
+    <text x="20" y="1072"><tspan fill="#8b949e">  • Strict-Transport-Security: Drop 'preload' unless every subdomain serves HTTPS.</tspan></text>
+    <text x="20" y="1092"><tspan fill="#8b949e">  • Content-Security-Policy-Report-Only: A starter policy in report-only mode: check the browser console, adjust, then rename to Content-Security-Policy.</tspan></text>
+    <text x="20" y="1112"><tspan fill="#8b949e">  • Permissions-Policy: Allow any feature your site uses, e.g. geolocation=(self).</tspan></text>
+    <text x="20" y="1132"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">•</tspan><tspan fill="#e6edf3"> Redirect all http:// requests to https:// on the same host with a 301.</tspan></text>
+    <text x="20" y="1152"><tspan fill="#8b949e">  Add --fix nextjs|vercel|netlify|nginx|apache|express for paste-ready config.</tspan></text>
+  </g>
+</svg>
