@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Moved to the [httpaudit](https://github.com/httpaudit) organization. The Action is now `httpaudit/httpaudit@v1`; `ckgiri/httpaudit@v1` keeps working through GitHub's redirect.
+- New website: scan any site in the browser at [httpaudit.vercel.app](https://httpaudit.vercel.app), with shareable reports, badges and alerts.
+- README refreshed with the logo and website screenshots.
+
 ## 1.2.0
 
 Every check from the Mozilla HTTP Observatory, securityheaders.com, Google's CSP Evaluator, SSL Labs and internet.nl, in one scan.

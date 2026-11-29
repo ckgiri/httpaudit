@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="72" viewBox="0 0 360 72" role="img" aria-label="HTTP Audit">
+  <g transform="translate(4 4) scale(2.67)">
+    <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="#31c48d"/>
+    <path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#04241a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="76" y="49" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-0.5" fill="#f1f5f9">HTTP <tspan fill="#31c48d">Audit</tspan></text>
+</svg>

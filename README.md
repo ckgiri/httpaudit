@@ -1,14 +1,50 @@
-# httpaudit
+<p align="center">
+  <a href="https://httpaudit.vercel.app">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/logo.svg" alt="HTTP Audit" width="300">
+    </picture>
+  </a>
+</p>
 
-[![npm](https://img.shields.io/npm/v/httpaudit)](https://www.npmjs.com/package/httpaudit)
-[![Self-test](https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml/badge.svg)](https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml)
-![license](https://img.shields.io/npm/l/httpaudit)
+<p align="center">
+  <a href="https://www.npmjs.com/package/httpaudit"><img src="https://img.shields.io/npm/v/httpaudit" alt="npm version"></a>
+  <a href="https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml"><img src="https://github.com/httpaudit/httpaudit/actions/workflows/self-test.yml/badge.svg" alt="Self-test"></a>
+  <a href="https://github.com/marketplace/actions/http-audit"><img src="https://img.shields.io/badge/GitHub_Action-Marketplace-2088FF?logo=githubactions&logoColor=white" alt="GitHub Action on the Marketplace"></a>
+  <a href="https://github.com/httpaudit/httpaudit/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/httpaudit" alt="MIT license"></a>
+</p>
 
-**Check your website's security in one command, and get the exact config to fix it.**
+<p align="center"><b>Check your website's security in one command, and get the exact config to fix it.</b></p>
+
+<p align="center">
+  <a href="https://httpaudit.vercel.app"><b>Try it online</b></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#github-action">GitHub Action</a> ·
+  <a href="#what-it-checks">What it checks</a> ·
+  <a href="#how-it-compares">How it compares</a>
+</p>
 
 httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CSP Evaluator, SSL Labs and internet.nl do, all at once. It grades your site from A+ to F, then prints paste-ready config for **Next.js, Vercel, Netlify, Nginx, Apache or Express**. Add it to CI and builds fail when security slips.
 
-**Try it in your browser, no install: [httpaudit.vercel.app](https://httpaudit.vercel.app)** (example report: [github.com](https://httpaudit.vercel.app/r/github.com))
+## Use it three ways
+
+| | |
+|---|---|
+| **Browser** | [httpaudit.vercel.app](https://httpaudit.vercel.app): no install, shareable reports, README badges, grade-drop alerts |
+| **Terminal** | `npx httpaudit yoursite.com --fix nextjs` |
+| **CI** | `uses: httpaudit/httpaudit@v1` ([setup](#github-action)) |
+
+<p align="center">
+  <a href="https://httpaudit.vercel.app/r/github.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/httpaudit/httpaudit.com/main/docs/report-dark.png">
+      <img src="https://raw.githubusercontent.com/httpaudit/httpaudit.com/main/docs/report.png" alt="The HTTP Audit website showing a report for github.com: grade A+, score 115, 17 passed, 0 failed, 2 warnings, with a card for each check area" width="100%">
+    </picture>
+  </a>
+</p>
+<p align="center"><sub>The website. <a href="https://httpaudit.vercel.app/r/github.com">Open this report live</a>.</sub></p>
+
+## What a report looks like
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/httpaudit/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">

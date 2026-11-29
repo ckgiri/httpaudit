@@ -1,6 +1,6 @@
 {
   "name": "httpaudit",
-  "version": "1.2.0",
+  "version": "1.2.2",
   "description": "All-in-one website security check: headers, CSP, HSTS, CORP/COEP/COOP, redirects, TLS, cookies, CORS, mixed content, DNS and email (CAA, DNSSEC, SPF, DMARC), graded A+ to F like the Mozilla Observatory, with paste-ready fixes for Next.js, Vercel, Netlify, Nginx, Apache and Express. Whole-site scans, regression checks, SARIF and a GitHub Action. Zero dependencies.",
   "keywords": [
     "security",
@@ -24,7 +24,7 @@
   ],
   "license": "MIT",
   "author": "CK Giri <ckgdev@gmail.com>",
-  "homepage": "https://github.com/httpaudit/httpaudit",
+  "homepage": "https://httpaudit.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/httpaudit/httpaudit.git"
