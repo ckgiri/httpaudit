@@ -8,6 +8,8 @@
 
 httpaudit does what Mozilla's HTTP Observatory, securityheaders.com, Google's CSP Evaluator, SSL Labs and internet.nl do, all at once. It grades your site from A+ to F, then prints paste-ready config for **Next.js, Vercel, Netlify, Nginx, Apache or Express**. Add it to CI and builds fail when security slips.
 
+**Try it in your browser, no install: [httpaudit.vercel.app](https://httpaudit.vercel.app)** (example report: [github.com](https://httpaudit.vercel.app/r/github.com))
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/ckgiri/httpaudit/main/docs/report.svg" alt="httpaudit report for example.com: Grade F, score 10. Failing checks for the HTTP to HTTPS redirect, HSTS, Content-Security-Policy, clickjacking protection and X-Content-Type-Options, with an explanation under each, then the headers to add" width="100%">
 </p>
