@@ -148,6 +148,28 @@ httpaudit implements all 12 Observatory tests with its exact score modifiers. In
 
 Extra checks from other tools (CSP bypasses and nonce reuse, deprecated headers, legacy TLS, DNS and email) are reported with fixes, but most don't change the score, so the grade stays comparable with the Observatory's. DNS and email checks never change the grade.
 
+## How it compares
+
+The free web tools are excellent, and httpaudit's checks are modelled on them. The difference is where and how you run them.
+
+| | **httpaudit** | Mozilla HTTP Observatory | securityheaders.com | SSL Labs | CSP Evaluator | internet.nl |
+|---|---|---|---|---|---|---|
+| Security headers | ✅ | ✅ | ✅ | | | partial |
+| Content-Security-Policy analysis | ✅ incl. bypasses and nonce reuse | ✅ | ✅ | | ✅ | |
+| Cookies, CORS, mixed content | ✅ | ✅ | | | | |
+| TLS and certificate | ✅ core checks | | | ✅ in depth | | ✅ |
+| DNS and email (CAA, DNSSEC, SPF, DMARC) | ✅ not graded | | | | | ✅ in depth |
+| A+ to F grade | ✅ Observatory scoring | ✅ | ✅ | ✅ TLS only | | percentage |
+| Fixes for Next.js, Vercel, Netlify, Nginx, Apache, Express | ✅ paste-ready | general advice | general advice | | | general advice |
+| Runs in CI, fails on a low grade or a regression | ✅ | | | | | |
+| GitHub Action, PR comment, SARIF | ✅ | | | | | |
+| Every page of a site | ✅ | one page | one page | one host | one policy | one domain |
+| Staging, preview and internal sites | ✅ runs anywhere | public sites | public sites | public sites | paste a policy | public sites |
+
+**Use httpaudit** to check everything in one run, get config you can paste, and stop regressions in CI, including on sites that aren't public yet.
+
+**Use the others too** when you need more depth in one area: SSL Labs for every cipher suite and known TLS vulnerability, and internet.nl for email and DNS standards. A grade from a well-known public tool is also useful to show clients.
+
 ## Options
 
 | Option | What it does |
